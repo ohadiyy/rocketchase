@@ -1,0 +1,11 @@
+# Godot generated data
+.godot/
+*.translation
+build/
+*.apk
+*.aab
+*.tmp
+
+# OS junk
+.DS_Store
+Thumbs.db
