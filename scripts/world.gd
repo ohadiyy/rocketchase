@@ -642,7 +642,7 @@ func _make_lighthouse() -> Node3D:
 	mi.material_override = _flat_mat(Color("ffffff"))
 	node.add_child(mi)
 	# Warm lamp glow (fake bloom: works without post-processing).
-	var lamp := Fx.glow_sprite(34.0, Color(1.0, 0.9, 0.55, 0.9))
+	var lamp := Fx.glow_sprite(26.0, Color(1.0, 0.9, 0.55, 0.85))
 	lamp.position = Vector3(0, 21.0, 0)
 	node.add_child(lamp)
 	return node

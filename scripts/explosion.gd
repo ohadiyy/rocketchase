@@ -91,7 +91,7 @@ func _build_fireball(radius: float, color: Color) -> void:
 	_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fire)
 	# Additive glow halo around the fireball (fake bloom).
-	_glow = Fx.glow_sprite(radius * 1.7, Color(color.r, color.g, color.b, 0.45))
+	_glow = Fx.glow_sprite(1.0, Color(color.r, color.g, color.b, 0.45))
 	_glow_mat = _glow.material_override as StandardMaterial3D
 	_glow.position = Vector3(0, 0.6 * _scale, 0)
 	_glow.set_meta("radius", radius)
@@ -251,7 +251,7 @@ func _process(delta: float) -> void:
 		_fire.visible = fade > 0.01
 		if _glow != null:
 			var gr: float = float(_glow.get_meta("radius"))
-			var gs: float = gr * (0.9 + 0.6 * clampf(_age / 0.28, 0.0, 1.0)) * (0.3 + 0.7 * fade)
+			var gs: float = gr * 1.3 * (0.9 + 0.6 * clampf(_age / 0.28, 0.0, 1.0)) * (0.35 + 0.65 * fade)
 			_glow.scale = Vector3(gs, gs, gs)
 			_glow_mat.albedo_color.a = 0.45 * fade
 			_glow.visible = fade > 0.01
