@@ -6,6 +6,10 @@ build/
 *.aab
 *.tmp
 
+# CI screenshots are plain PNG reviews, not game assets
+docs/screenshots/*.import
+.tmpshots/
+
 # OS junk
 .DS_Store
 Thumbs.db

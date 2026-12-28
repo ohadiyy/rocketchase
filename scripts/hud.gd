@@ -26,6 +26,8 @@ var _overlay: ColorRect
 var _damage_flash: ColorRect
 var _markers: MarkerLayer
 var _popup_layer: Control
+var _popup_last_msec := 0
+var _popup_stack := 0
 
 var _hull_panel: PanelContainer
 var _hull_bar: StatBar
@@ -502,7 +504,17 @@ func popup(text: String, world_pos: Vector3, color: Color = UiKit.GOLD, size: in
 	var sp := _world_to_screen(world_pos)
 	var l := UiKit.label(text, size, color, 10)
 	_popup_layer.add_child(l)
-	l.position = sp - Vector2(40, 40)
+	# Stagger popups that appear together so the texts do not pile up.
+	var now := Time.get_ticks_msec()
+	if now - _popup_last_msec < 700:
+		_popup_stack = (_popup_stack + 1) % 4
+	else:
+		_popup_stack = 0
+	_popup_last_msec = now
+	var stagger := Vector2(0.0, -48.0 * float(_popup_stack))
+	if _popup_stack % 2 == 1:
+		stagger.x = 88.0
+	l.position = sp - Vector2(40, 40) + stagger
 	l.pivot_offset = Vector2(40, 20)
 	l.scale = Vector2(0.6, 0.6)
 	var tw := l.create_tween()

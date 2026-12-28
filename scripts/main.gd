@@ -414,7 +414,12 @@ func _run_tour() -> void:
 	_game.tour_crash_now("water")
 	await _tour_wait(0.34)
 	await _shot("10_crash_splash")
-	await _tour_wait(2.6)
+	# Wait for the slow-motion crash to finish, then for the cash count-up.
+	var wait_start := Time.get_ticks_msec()
+	while _game != null and _game.state != Game.State.RESULTS and Time.get_ticks_msec() - wait_start < 8000:
+		await get_tree().process_frame
+	await _tour_wait(1.3)
+	await _tour_frames(2)
 	await _shot("11_results")
 	print("[tour] finished")
 	await _tour_frames(2)

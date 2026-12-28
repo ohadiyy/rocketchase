@@ -76,6 +76,11 @@ func _build() -> void:
 	rocket.position = Vector2(46, 24)
 	rocket.size = Vector2(70, 70)
 	_launch.add_child(rocket)
+	# Keep the word clear of the rocket icon.
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sbx: StyleBox = _launch.get_theme_stylebox(st)
+		if sbx is StyleBoxFlat:
+			(sbx as StyleBoxFlat).content_margin_left = 110
 	_launch.pressed.connect(func(): start_pressed.emit())
 
 	_hint = UiKit.label("Tap to fly. Drag to steer.", 30, UiKit.CREAM, 10)

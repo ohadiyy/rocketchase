@@ -62,6 +62,7 @@ var _boost_touch := false
 var _boost_button := false
 var _slowmo_real := 0.0
 var _slowmo_done := false
+var _slowmo_start_msec := 0
 var _whiteout := 0.0
 var _hint_time := 0.0
 var _missile_hidden := false
@@ -560,6 +561,7 @@ func _start_crash(reason: String) -> void:
 	crashing_active = true
 	_slowmo_real = 0.0
 	_slowmo_done = false
+	_slowmo_start_msec = Time.get_ticks_msec()
 	Engine.time_scale = Tuning.CRASH_SLOWMO_SCALE
 	_steer_input = Vector2.ZERO
 	_drag_id = -1
@@ -640,7 +642,8 @@ func _process(delta: float) -> void:
 	if _exited:
 		return
 	if state == State.CRASHING:
-		_slowmo_real += delta / maxf(Engine.time_scale, 0.01)
+		# Real-time slow motion (independent of frame rate and time scale).
+		_slowmo_real = float(Time.get_ticks_msec() - _slowmo_start_msec) / 1000.0
 		if _slowmo_real >= Tuning.CRASH_SLOWMO_TIME and not _slowmo_done:
 			_slowmo_done = true
 			_finish_run()

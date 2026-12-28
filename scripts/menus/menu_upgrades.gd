@@ -32,6 +32,7 @@ func _ready() -> void:
 	_build()
 	resized.connect(_layout)
 	_rebuild_all()
+	_layout()
 
 
 func _build() -> void:
@@ -78,6 +79,10 @@ func _build() -> void:
 	rocket.position = Vector2(28, 13)
 	rocket.size = Vector2(42, 42)
 	_launch_btn.add_child(rocket)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sbx: StyleBox = _launch_btn.get_theme_stylebox(st)
+		if sbx is StyleBoxFlat:
+			(sbx as StyleBoxFlat).content_margin_left = 84
 	_launch_btn.pressed.connect(func(): launch_pressed.emit())
 	add_child(_launch_btn)
 
