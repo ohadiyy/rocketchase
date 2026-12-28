@@ -71,7 +71,7 @@ func _build() -> void:
 
 	_paint_row = HBoxContainer.new()
 	_paint_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_paint_row.add_theme_constant_override("separation", 8)
+	_paint_row.add_theme_constant_override("separation", 6)
 	add_child(_paint_row)
 
 	_launch_btn = UiKit.button("LAUNCH", UiKit.ORANGE, 34, Vector2(250, 68))
@@ -109,28 +109,28 @@ func _build_preview_scene() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("bcd6ff")
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_preview_vp.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("fff2d6")
-	sun.light_energy = 1.5
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-48, 35, 0)
 	_preview_vp.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color("9fc8ff")
-	fill.light_energy = 0.5
+	fill.light_energy = 0.3
 	fill.shadow_enabled = false
 	fill.rotation_degrees = Vector3(20, -140, 0)
 	_preview_vp.add_child(fill)
 	var cam := Camera3D.new()
 	cam.fov = 38.0
-	cam.position = Vector3(0, 3.4, 10.5)
+	cam.position = Vector3(0, 3.8, 12.6)
 	_preview_vp.add_child(cam)
-	cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	cam.look_at(Vector3(0, 1.3, 0), Vector3.UP)
 	# Pad.
 	var pad_mesh := World.build_colored_mesh([
 		{"type": "cyl", "pos": Vector3(0, -0.35, 0), "r": 4.4, "top": 4.0, "h": 0.7, "color": Color("cfc3a6"), "segments": 20},
@@ -188,13 +188,13 @@ func _rebuild_paints() -> void:
 		var need: int = d[2]
 		var b: Button
 		if unlocked.has(key):
-			b = UiKit.button(String(d[1]) + (" ✓" if key == current else ""), UiKit.GREEN if key == current else UiKit.SLATE, 19, Vector2(118, 46))
+			b = UiKit.button(String(d[1]) + (" ✓" if key == current else ""), UiKit.GREEN if key == current else UiKit.SLATE, 18, Vector2(94, 46))
 			b.pressed.connect(func(): _on_paint(key))
 		else:
-			b = UiKit.button("%s · %d" % [String(d[1]), need], Color("4a5670"), 17, Vector2(118, 46))
+			b = UiKit.button("%s · %d" % [String(d[1]), need], Color("4a5670"), 16, Vector2(94, 46))
 			b.disabled = true
 		_paint_row.add_child(b)
-	var rb := UiKit.button("Rainbow trail · %d" % Tuning.RAINBOW_PLANES, UiKit.GREEN if Economy.rainbow_unlocked(total) else Color("4a5670"), 17, Vector2(190, 46))
+	var rb := UiKit.button("Rainbow trail · %d" % Tuning.RAINBOW_PLANES, UiKit.GREEN if Economy.rainbow_unlocked(total) else Color("4a5670"), 15, Vector2(166, 46))
 	rb.disabled = true
 	_paint_row.add_child(rb)
 

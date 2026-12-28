@@ -332,7 +332,7 @@ func _layout() -> void:
 	# Pause and results panels centered.
 	_pause_panel.size = Vector2(460, 430)
 	_pause_panel.position = (vs - _pause_panel.size) * 0.5
-	_results_panel.size = Vector2(700, 660)
+	_results_panel.size = Vector2(700, 560)
 	_results_panel.position = (vs - _results_panel.size) * 0.5
 
 

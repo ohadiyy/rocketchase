@@ -395,6 +395,8 @@ func _run_tour() -> void:
 		guard += 1
 	await _shot("06_launch")
 	_game.tour_skip_to_flight(7.0)
+	_game.camera_rig.snap_to(_game.model.pos, _game.model.fwd)
+	_game.tour_place_plane_ahead(38.0, "prop")
 	await _tour_wait(0.4)
 	await _shot("07_chase")
 	_game.tour_hit_ahead(34.0, "prop")
@@ -411,8 +413,10 @@ func _run_tour() -> void:
 	_game.model.fwd = Vector3(0.3, -0.3, 0.9).normalized()
 	_game.model.vel = _game.model.fwd * 100.0
 	await _tour_wait(0.9)
+	_game.camera_rig.snap_to(_game.model.pos, _game.model.fwd)
+	await _tour_frames(2)
 	_game.tour_crash_now("water")
-	await _tour_wait(0.34)
+	await _tour_wait(0.3)
 	await _shot("10_crash_splash")
 	# Wait for the slow-motion crash to finish, then for the cash count-up.
 	var wait_start := Time.get_ticks_msec()
