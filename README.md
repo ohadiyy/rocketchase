@@ -173,6 +173,11 @@ own force model, the force model (and the mandatory physics test ranges) won:
 9. **Menu music** is synthesized in code (no external audio assets at all).
 10. **Screenshot job** also runs in the same workflow and commits PNGs back to `main`
     with `[skip ci]` (a push made with `GITHUB_TOKEN` does not re-trigger workflows).
+11. **Min SDK 24 on the non-Gradle export.** The prebuilt-APK Android export does not
+    allow overriding the min SDK, so the preset leaves it empty and uses the template
+    default. The exported APK manifest declares `minSdkVersion 24`, `targetSdkVersion 36`
+    (checked in CI and read from the built APK); it is debug-signed, `arm64-v8a` only,
+    package `com.ohadapps.rocketchase`.
 
 ## Credits
 
