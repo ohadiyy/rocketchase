@@ -8,7 +8,7 @@ var hud: Hud
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_process(true)
 
 
@@ -17,11 +17,6 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-var _dbg := 0
-
 func _draw() -> void:
-	if OS.has_environment("RC_DEBUG_MARKERS") and _dbg < 3:
-		_dbg += 1
-		print("[markers] draw hud=", hud != null, " size=", size, " vis=", is_visible_in_tree(), " parent=", get_parent().get_class())
 	if hud != null:
 		hud.draw_markers(self)

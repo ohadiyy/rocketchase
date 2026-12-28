@@ -25,7 +25,6 @@ var _hud_layer: Control
 var _overlay: ColorRect
 var _damage_flash: ColorRect
 var _markers: MarkerLayer
-var _dbg_draw := 0
 var _popup_layer: Control
 var _popup_last_msec := 0
 var _popup_stack := 0
@@ -91,7 +90,7 @@ func _ready() -> void:
 	_markers = MarkerLayer.new()
 	_markers.hud = self
 	_root.add_child(_markers)
-	_markers.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiKit.full_rect(_markers)
 	_popup_layer = Control.new()
 	_popup_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(_popup_layer)
@@ -542,9 +541,6 @@ func fly_coin(world_pos: Vector3) -> void:
 # ------------------------------------------------------- Marker drawing --
 
 func draw_markers(ci: Control) -> void:
-	if OS.has_environment("RC_DEBUG_MARKERS") and _dbg_draw < 3:
-		_dbg_draw += 1
-		print("[markers] draw_markers game=", game != null, " rig=", camera_rig != null, " hud_vis=", _hud_layer.visible, " vs=", ci.size, " planes=", game.spawner.planes.size() if game != null and game.spawner != null else -1)
 	if game == null or camera_rig == null or not _hud_layer.visible:
 		return
 	var cam: Camera3D = camera_rig.cam
