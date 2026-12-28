@@ -22,6 +22,37 @@ const INK := Color("22304a")
 const MUTED := Color("8fa3c4")
 
 static var _font: Font = null
+static var _safe_cache := Vector4(-1, -1, -1, -1)
+
+
+## Safe-area insets (left, top, right, bottom) in canvas units. On Android
+## tablets this keeps text clear of the camera cutout and rounded corners.
+static func safe_insets() -> Vector4:
+	if _safe_cache.x >= 0.0:
+		return _safe_cache
+	_safe_cache = Vector4.ZERO
+	if not OS.has_feature("mobile"):
+		return _safe_cache
+	var win_size := DisplayServer.window_get_size()
+	var win_pos := DisplayServer.window_get_position()
+	var safe := DisplayServer.get_display_safe_area()
+	if win_size.x <= 0 or win_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return _safe_cache
+	var vp := Vector2(1280.0, 720.0)
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree and (ml as SceneTree).root != null:
+		vp = (ml as SceneTree).root.get_visible_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return _safe_cache
+	var sx := float(win_size.x) / vp.x
+	var sy := float(win_size.y) / vp.y
+	var l := maxf(float(safe.position.x - win_pos.x), 0.0) / sx
+	var t := maxf(float(safe.position.y - win_pos.y), 0.0) / sy
+	var r := maxf(float(win_pos.x + win_size.x - safe.end.x), 0.0) / sx
+	var b := maxf(float(win_pos.y + win_size.y - safe.end.y), 0.0) / sy
+	# Only cutout-sized insets are expected; cap them so a bad value cannot squeeze the UI.
+	_safe_cache = Vector4(clampf(l, 0.0, 64.0), clampf(t, 0.0, 64.0), clampf(r, 0.0, 64.0), clampf(b, 0.0, 64.0))
+	return _safe_cache
 
 
 static func font() -> Font:

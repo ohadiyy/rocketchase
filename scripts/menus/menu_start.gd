@@ -88,7 +88,7 @@ func _build() -> void:
 	_hint.visible = runs == 0
 	add_child(_hint)
 
-	_version = UiKit.label("v1.0.0", 18, Color(1, 1, 1, 0.75), 6)
+	_version = UiKit.label("v1.0.1", 18, Color(1, 1, 1, 0.75), 6)
 	add_child(_version)
 
 
@@ -124,7 +124,7 @@ func _layout() -> void:
 	_launch.size = Vector2(400, 120)
 	_hint.position = Vector2(0, vs.y - 224.0)
 	_hint.size = Vector2(vs.x, 44)
-	_version.position = Vector2(18, vs.y - 30)
+	_version.position = Vector2(22, vs.y - 32)
 	_version.size = Vector2(120, 24)
 
 

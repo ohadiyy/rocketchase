@@ -17,6 +17,7 @@ var _music_slider: HSlider
 var _sfx_slider: HSlider
 var _music_val: Label
 var _sfx_val: Label
+var _note_labels: Array[Label] = []
 
 
 func _ready() -> void:
@@ -39,7 +40,7 @@ func _ready() -> void:
 	_wallet_panel.add_child(h)
 	add_child(_wallet_panel)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 8)
+	_list.add_theme_constant_override("separation", 6)
 	add_child(_list)
 	_toast = UiKit.label("", 24, UiKit.GREEN, 8)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -51,7 +52,7 @@ func _ready() -> void:
 
 func _row(title: String) -> HBoxContainer:
 	var row := UiKit.panel(Color(0.1, 0.16, 0.31, 0.92), 20, false, Color(1, 1, 1, 0.1), 2)
-	row.custom_minimum_size = Vector2(0, 62)
+	row.custom_minimum_size = Vector2(0, 58)
 	var sb: StyleBoxFlat = row.get_theme_stylebox("panel")
 	sb.content_margin_left = 20
 	sb.content_margin_right = 14
@@ -87,6 +88,7 @@ func _segmented(options: Array, current: Variant, cb: Callable, width: float = 1
 
 
 func _build_list() -> void:
+	_note_labels.clear()
 	for c in _list.get_children():
 		c.queue_free()
 	# Music volume.
@@ -170,9 +172,11 @@ func _build_list() -> void:
 	var note := UiKit.label("Models: Kenney & Quaternius (CC0)", 20, UiKit.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(note)
-	var note2 := UiKit.label("Version 1.0.0 · No ads, no purchases, no account. Uninstalling deletes your progress.", 18, UiKit.MUTED)
+	_note_labels.append(note)
+	var note2 := UiKit.label("Version 1.0.1 · No ads, no purchases, no account. Uninstalling deletes your progress.", 18, UiKit.MUTED)
 	note2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(note2)
+	_note_labels.append(note2)
 
 
 func _refresh_volume_labels() -> void:
@@ -238,11 +242,15 @@ func _layout() -> void:
 	var w := 780.0
 	_list.position = Vector2((vs.x - w) * 0.5, 84)
 	_list.size = Vector2(w, vs.y - 100.0)
-	_toast.position = Vector2(0, vs.y - 34.0)
+	_toast.position = Vector2(0, vs.y - 36.0)
 	_toast.size = Vector2(vs.x, 30)
 
 
 func _process(delta: float) -> void:
+	# The toast shares the bottom edge with the credit notes; hide the notes while it shows.
+	for n in _note_labels:
+		if is_instance_valid(n):
+			n.modulate.a = 0.0 if _toast_time > 0.0 else 1.0
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate = Color(1, 1, 1, clampf(_toast_time, 0.0, 1.0))

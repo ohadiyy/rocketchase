@@ -18,7 +18,7 @@ var cloud_radius := 52.0
 var colliders: Array = []          # {pos: Vector3, radius: float, height: float}
 var quality := "Auto"
 var _rng := RandomNumberGenerator.new()
-var _snow: GPUParticles3D
+var _snow: CPUParticles3D
 var _low_quality := false
 
 
@@ -637,32 +637,30 @@ func _make_lighthouse() -> Node3D:
 func _build_snow() -> void:
 	if not bool(sky["snowfall"]):
 		return
-	_snow = GPUParticles3D.new()
+	# CPU particles: works the same on the Android OpenGL renderer and desktop.
+	_snow = CPUParticles3D.new()
 	_snow.amount = 90 if _low_quality else 220
 	_snow.lifetime = 5.0
 	_snow.preprocess = 4.0
 	_snow.local_coords = false
-	_snow.visibility_aabb = AABB(Vector3(-160, -80, -160), Vector3(320, 160, 320))
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(140, 45, 140)
-	pm.direction = Vector3(0.1, -1.0, 0.05)
-	pm.spread = 12.0
-	pm.initial_velocity_min = 9.0
-	pm.initial_velocity_max = 16.0
-	pm.gravity = Vector3(0, -2.5, 0)
-	pm.scale_min = 0.25
-	pm.scale_max = 0.55
-	_snow.process_material = pm
+	_snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_snow.emission_box_extents = Vector3(140, 45, 140)
+	_snow.direction = Vector3(0.1, -1.0, 0.05)
+	_snow.spread = 12.0
+	_snow.initial_velocity_min = 9.0
+	_snow.initial_velocity_max = 16.0
+	_snow.gravity = Vector3(0, -2.5, 0)
+	_snow.scale_amount_min = 0.25
+	_snow.scale_amount_max = 0.55
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.7, 0.7)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.albedo_color = Color(1, 1, 1, 0.9)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	quad.material = mat
-	_snow.draw_pass_1 = quad
+	_snow.mesh = quad
 	_snow.position = Vector3(0, 300, 0)
 	add_child(_snow)
 

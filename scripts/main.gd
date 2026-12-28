@@ -93,11 +93,24 @@ func _transition(builder: Callable) -> void:
 	_fade_busy = true
 	await _fade_to(1.0, 0.14)
 	_clear_screen()
+	# Let the old 3D scene finish freeing before the next one builds.
+	await get_tree().process_frame
 	builder.call()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _fade_to(0.0, 0.18)
 	_fade_busy = false
+
+
+## Keep menu content inside the screen safe area (camera cutout, rounded corners).
+func _apply_safe_area(c: Control) -> void:
+	var ins := UiKit.safe_insets()
+	if ins == Vector4.ZERO:
+		return
+	c.offset_left = ins.x
+	c.offset_top = ins.y
+	c.offset_right = -ins.z
+	c.offset_bottom = -ins.w
 
 
 func _clear_screen() -> void:
@@ -225,6 +238,7 @@ func _build_start() -> void:
 	menu.name = "MenuStart"
 	add_child(menu)
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area(menu)
 	menu.start_pressed.connect(func(): goto_game(Save.selected_sky()))
 	menu.open_upgrades.connect(goto_upgrades)
 	menu.open_skies.connect(goto_skies)
@@ -242,6 +256,7 @@ func _build_skies() -> void:
 	menu.name = "MenuSkies"
 	add_child(menu)
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area(menu)
 	menu.back_pressed.connect(goto_start)
 	menu.launch_pressed.connect(func(): goto_game(Save.selected_sky()))
 	current = menu
@@ -253,6 +268,7 @@ func _build_upgrades() -> void:
 	menu.name = "MenuUpgrades"
 	add_child(menu)
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area(menu)
 	menu.back_pressed.connect(goto_start)
 	menu.launch_pressed.connect(func(): goto_game(Save.selected_sky()))
 	current = menu
@@ -264,6 +280,7 @@ func _build_settings() -> void:
 	menu.name = "MenuSettings"
 	add_child(menu)
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area(menu)
 	menu.back_pressed.connect(goto_start)
 	current = menu
 
@@ -274,6 +291,7 @@ func _build_help() -> void:
 	menu.name = "MenuHelp"
 	add_child(menu)
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area(menu)
 	menu.back_pressed.connect(goto_start)
 	current = menu
 

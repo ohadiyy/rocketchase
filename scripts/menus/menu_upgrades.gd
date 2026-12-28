@@ -274,15 +274,13 @@ func _rebuild_rows() -> void:
 		mid.add_child(pips)
 		var eff := UiKit.label(_effect_text(track, lv), 17, UiKit.MUTED)
 		mid.add_child(eff)
+		var next_l := UiKit.label(_next_text(track, lv), 15, UiKit.GOLD if not maxed else UiKit.GREEN)
+		next_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mid.add_child(next_l)
 		h.add_child(mid)
 		var right := VBoxContainer.new()
 		right.add_theme_constant_override("separation", 3)
 		right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var next_l := UiKit.label(_next_text(track, lv), 14, UiKit.GOLD if not maxed else UiKit.GREEN)
-		next_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		next_l.custom_minimum_size = Vector2(236, 0)
-		next_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		right.add_child(next_l)
 		var buy: Button
 		if maxed:
 			buy = UiKit.button("MAX", UiKit.GREEN, 24, Vector2(150, 46))

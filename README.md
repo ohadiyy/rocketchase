@@ -41,7 +41,7 @@ They are captured on every push by the CI screenshot job (see below).
 ## Install the APK (Android tablet)
 
 1. Open the [Releases](../../releases) page and download `rocketchase.apk` from the
-   latest release (`v1.0`), or download the `rocketchase-apk` artifact of the latest
+   latest release (`v1.0.1`), or download the `rocketchase-apk` artifact of the latest
    green workflow run.
 2. Allow "Install unknown apps" for your file manager / browser, then open the APK.
 3. The APK is debug-signed (fine for sideloading), package `com.ohadapps.rocketchase`,
@@ -178,6 +178,19 @@ own force model, the force model (and the mandatory physics test ranges) won:
     default. The exported APK manifest declares `minSdkVersion 24`, `targetSdkVersion 36`
     (checked in CI and read from the built APK); it is debug-signed, `arm64-v8a` only,
     package `com.ohadapps.rocketchase`.
+12. **Android uses the Compatibility (OpenGL ES 3) renderer (v1.0.1).** The project
+    keeps `rendering_method = mobile` for desktop, but `rendering_method.mobile` is set
+    to `gl_compatibility` because the Vulkan mobile renderer has open random-crash bugs
+    on Adreno GPUs (Samsung tablets/phones included). 3D MSAA is off, snowfall uses CPU
+    particles, and the transition between screens frees the old 3D scene before building
+    the next one. The look is the same as the CI screenshots (which already render with
+    OpenGL).
+13. **Safe-area layout (v1.0.1).** Menus and the HUD keep a margin from the Android
+    safe area (`DisplayServer.get_display_safe_area()`), so titles and buttons stay
+    clear of the camera cutout and rounded corners on 16:10 tablets. Popups, distance
+    labels and the results panel are clamped/grown to fit the screen; markers draw under
+    the HUD panels; upgrade rows show their "Next" text under the effect line so it
+    never wraps or clips.
 
 ## Credits
 

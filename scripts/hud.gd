@@ -64,6 +64,7 @@ var _last_speed := -1
 var _last_alt := -99999
 var _last_hull_text := ""
 var _hull_pulse := 0.0
+var _safe := Vector4.ZERO
 
 
 func _ready() -> void:
@@ -83,14 +84,15 @@ func _ready() -> void:
 	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(_damage_flash)
 	_root.add_child(_damage_flash)
-	_hud_layer = Control.new()
-	_hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.full_rect(_hud_layer)
-	_root.add_child(_hud_layer)
+	# Markers sit under the HUD so panels and buttons are never covered by them.
 	_markers = MarkerLayer.new()
 	_markers.hud = self
 	_root.add_child(_markers)
 	UiKit.full_rect(_markers)
+	_hud_layer = Control.new()
+	_hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full_rect(_hud_layer)
+	_root.add_child(_hud_layer)
 	_popup_layer = Control.new()
 	_popup_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(_popup_layer)
@@ -301,39 +303,53 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var vs := _root.size
-	var m := SAFE
+	_safe = UiKit.safe_insets()
+	var il := _safe.x
+	var it := _safe.y
+	var ir := _safe.z
+	var ib := _safe.w
+	var ml := SAFE + il
+	var mt := SAFE + it
+	var mr := SAFE + ir
+	var mb := SAFE + ib
+	var aw := vs.x - il - ir
+	var ah := vs.y - it - ib
 	# Hull panel: top left (top right when flipped).
-	_hull_panel.position = Vector2(vs.x - m - 344 if flip_hud else m, m)
+	_hull_panel.position = Vector2(vs.x - mr - 344 if flip_hud else ml, mt)
 	_hull_panel.size = Vector2(344, 62)
 	# Wallet: top right (top left when flipped).
-	_wallet_panel.position = Vector2(m if flip_hud else vs.x - m - 300, m)
+	_wallet_panel.position = Vector2(ml if flip_hud else vs.x - mr - 300, mt)
 	_wallet_panel.size = Vector2(300, 80)
 	# Pause button next to the wallet.
 	if flip_hud:
-		_pause_btn.position = Vector2(m + 300 + 10, m)
+		_pause_btn.position = Vector2(ml + 300 + 10, mt)
 	else:
-		_pause_btn.position = Vector2(vs.x - m - 300 - 10 - 68, m)
+		_pause_btn.position = Vector2(vs.x - mr - 300 - 10 - 68, mt)
 	_pause_btn.size = Vector2(68, 68)
 	# Speed panel: bottom left (bottom right when flipped).
-	_speed_panel.position = Vector2(vs.x - m - 272 if flip_hud else m, vs.y - m - 104)
+	_speed_panel.position = Vector2(vs.x - mr - 272 if flip_hud else ml, vs.y - mb - 104)
 	_speed_panel.size = Vector2(272, 104)
 	# BOOST button: bottom right (bottom left when flipped).
 	if flip_hud:
-		_boost_btn.position = Vector2(m, vs.y - m - 104)
+		_boost_btn.position = Vector2(ml, vs.y - mb - 104)
 	else:
-		_boost_btn.position = Vector2(vs.x - m - 164, vs.y - m - 104)
+		_boost_btn.position = Vector2(vs.x - mr - 164, vs.y - mb - 104)
 	_boost_btn.size = Vector2(164, 104)
 	# Combo meter: center top.
-	_combo_panel.position = Vector2((vs.x - 280.0) * 0.5, m + 2.0)
+	_combo_panel.position = Vector2(il + (aw - 280.0) * 0.5, mt + 2.0)
 	_combo_panel.size = Vector2(280, 64)
 	# Hint: lower third, centered.
-	_hint_label.position = Vector2(0, vs.y * 0.68)
-	_hint_label.size = Vector2(vs.x, 54)
-	# Pause and results panels centered.
-	_pause_panel.size = Vector2(460, 430)
-	_pause_panel.position = (vs - _pause_panel.size) * 0.5
-	_results_panel.size = Vector2(700, 560)
-	_results_panel.position = (vs - _results_panel.size) * 0.5
+	_hint_label.position = Vector2(il, it + ah * 0.68)
+	_hint_label.size = Vector2(aw, 54)
+	# Pause and results panels centered inside the safe area.
+	_pause_panel.size = Vector2(460, minf(430.0, ah))
+	_pause_panel.position = Vector2(il + (aw - _pause_panel.size.x) * 0.5, it + (ah - _pause_panel.size.y) * 0.5)
+	# Results panel grows to fit its text (banner, long values), then is clamped to the screen.
+	var rsize := _results_panel.get_combined_minimum_size()
+	rsize.x = clampf(maxf(rsize.x, 700.0), 640.0, maxf(aw, 640.0))
+	rsize.y = minf(rsize.y, ah - 8.0)
+	_results_panel.size = rsize
+	_results_panel.position = Vector2(il + (aw - rsize.x) * 0.5, it + (ah - rsize.y) * 0.5)
 
 
 # ------------------------------------------------------------ Run state --
@@ -500,6 +516,11 @@ func _world_to_screen(world_pos: Vector3) -> Vector2:
 	return cam.unproject_position(world_pos)
 
 
+func _safe_rect() -> Rect2:
+	var vs := _root.size
+	return Rect2(_safe.x, _safe.y, vs.x - _safe.x - _safe.z, vs.y - _safe.y - _safe.w)
+
+
 func popup(text: String, world_pos: Vector3, color: Color = UiKit.GOLD, size: int = 46) -> void:
 	var sp := _world_to_screen(world_pos)
 	var l := UiKit.label(text, size, color, 10)
@@ -514,13 +535,20 @@ func popup(text: String, world_pos: Vector3, color: Color = UiKit.GOLD, size: in
 	var stagger := Vector2(0.0, -48.0 * float(_popup_stack))
 	if _popup_stack % 2 == 1:
 		stagger.x = 88.0
-	l.position = sp - Vector2(40, 40) + stagger
-	l.pivot_offset = Vector2(40, 20)
+	# Keep the whole text on screen and inside the safe area.
+	var ls := l.get_combined_minimum_size()
+	var area := _safe_rect()
+	var pos := sp - Vector2(40, 40) + stagger
+	pos.x = clampf(pos.x, area.position.x + 8.0, maxf(area.position.x + 8.0, area.end.x - ls.x - 8.0))
+	pos.y = clampf(pos.y, area.position.y + 8.0, maxf(area.position.y + 8.0, area.end.y - ls.y - 8.0))
+	var rise := clampf(pos.y - area.position.y - 8.0, 18.0, 96.0)
+	l.position = pos
+	l.pivot_offset = Vector2(ls.x * 0.5, ls.y * 0.5)
 	l.scale = Vector2(0.6, 0.6)
 	var tw := l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tw.tween_property(l, "position:y", l.position.y - 96.0, 0.95).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(l, "position:y", pos.y - rise, 0.95).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, 0.55).set_delay(0.4)
 	tw.set_parallel(false)
 	tw.tween_callback(l.queue_free)
@@ -528,6 +556,9 @@ func popup(text: String, world_pos: Vector3, color: Color = UiKit.GOLD, size: in
 
 func fly_coin(world_pos: Vector3) -> void:
 	var start := _world_to_screen(world_pos)
+	var area := _safe_rect()
+	start.x = clampf(start.x, area.position.x + 12.0, area.end.x - 12.0)
+	start.y = clampf(start.y, area.position.y + 20.0, area.end.y - 20.0)
 	var target := _wallet_panel.position + Vector2(44, _wallet_panel.size.y * 0.5)
 	var l := UiKit.label("●", 34, UiKit.GOLD, 8)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -549,7 +580,12 @@ func draw_markers(ci: Control) -> void:
 	var vs := ci.size
 	if vs.x < 10.0:
 		return
-	var center := vs * 0.5
+	var ins := _safe
+	var sl := MARGIN_EDGE + ins.x
+	var st := MARGIN_EDGE + ins.y
+	var sr := vs.x - MARGIN_EDGE - ins.z
+	var sb := vs.y - MARGIN_EDGE - ins.w
+	var center := Vector2((sl + sr) * 0.5, (st + sb) * 0.5)
 	var font := UiKit.font()
 	var nearest: TargetPlane = game.spawner.nearest_to(game.model.pos) if game.spawner != null else null
 	var sensor_r: float = game.sensor_range()
@@ -564,7 +600,7 @@ func draw_markers(ci: Control) -> void:
 		var col: Color = pl.marker_color()
 		var sp := cam.unproject_position(p)
 		var behind := cam.is_position_behind(p)
-		var on_screen := (not behind) and sp.x > MARGIN_EDGE and sp.x < vs.x - MARGIN_EDGE and sp.y > MARGIN_EDGE and sp.y < vs.y - MARGIN_EDGE
+		var on_screen := (not behind) and sp.x > sl and sp.x < sr and sp.y > st and sp.y < sb
 		if on_screen:
 			var is_near: bool = pl == nearest
 			var r := 22.0 if is_near else 15.0
@@ -587,9 +623,9 @@ func draw_markers(ci: Control) -> void:
 			if dir.length() < 1.0:
 				dir = Vector2(0, -1)
 			dir = dir.normalized()
-			var hx := (vs.x * 0.5 - MARGIN_EDGE) / maxf(absf(dir.x), 0.0001)
-			var hy := (vs.y * 0.5 - MARGIN_EDGE - 14.0) / maxf(absf(dir.y), 0.0001)
-			var t := minf(hx, hy)
+			var hx := ((sr - sl) * 0.5) / maxf(absf(dir.x), 0.0001)
+			var hy := ((sb - st) * 0.5 - 14.0) / maxf(absf(dir.y), 0.0001)
+			var t := maxf(minf(hx, hy), 0.0)
 			var mp := center + dir * t
 			var is_near2: bool = pl == nearest
 			var rr := 15.0 if is_near2 else 11.0
@@ -602,8 +638,12 @@ func draw_markers(ci: Control) -> void:
 				ci.draw_arc(mp, rr + 6.0 + pulse2 * 5.0, 0.0, TAU, 24, Color(col.r, col.g, col.b, 0.35 + 0.35 * pulse2), 2.5)
 			var dtxt := "%d m" % int(round(dist))
 			var tsize := font.get_string_size(dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-			ci.draw_string_outline(font, mp + Vector2(-tsize.x * 0.5, rr + 24.0), dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.04, 0.07, 0.15, 0.9))
-			ci.draw_string(font, mp + Vector2(-tsize.x * 0.5, rr + 24.0), dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
+			var lx := clampf(mp.x - tsize.x * 0.5, sl, maxf(sl, sr - tsize.x))
+			var ly := mp.y + rr + 24.0
+			if ly > sb:
+				ly = mp.y - rr - 8.0
+			ci.draw_string_outline(font, Vector2(lx, ly), dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.04, 0.07, 0.15, 0.9))
+			ci.draw_string(font, Vector2(lx, ly), dtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.95))
 	# TURN BACK warning with an arrow toward the center (Chapter 5.2).
 	if game.show_turn_back:
 		var target := cam.unproject_position(Vector3(0, game.model.pos.y, 0))
@@ -615,10 +655,11 @@ func draw_markers(ci: Control) -> void:
 		d2 = d2.normalized()
 		var txt := "TURN BACK"
 		var ts := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34)
-		var tp := Vector2(center.x - ts.x * 0.5, 128.0)
+		var ty := maxf(st + 60.0, 128.0)
+		var tp := Vector2(center.x - ts.x * 0.5, ty)
 		ci.draw_string_outline(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(0.1, 0.05, 0.0, 0.9))
 		ci.draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.ORANGE)
-		var base := Vector2(center.x, 154.0)
+		var base := Vector2(center.x, ty + 26.0)
 		var perp := Vector2(-d2.y, d2.x)
 		var tri := PackedVector2Array([base + d2 * 26.0, base - d2 * 10.0 + perp * 15.0, base - d2 * 10.0 - perp * 15.0])
 		ci.draw_colored_polygon(tri, UiKit.ORANGE)
