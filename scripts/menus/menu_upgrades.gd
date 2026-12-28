@@ -24,6 +24,7 @@ var _launch_btn: Button
 var _toast: Label
 var _last_buy_msec := 0
 var _toast_time := 0.0
+var _left_w := 486.0
 
 
 func _ready() -> void:
@@ -62,7 +63,7 @@ func _build() -> void:
 	_preview_vp = SubViewport.new()
 	_preview_vp.own_world_3d = true
 	_preview_vp.transparent_bg = false
-	_preview_vp.size = Vector2i(460, 448)
+	_preview_vp.size = Vector2i(400, 380)
 	_preview_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(_preview_vp)
 	_preview_frame.add_child(container)
@@ -92,7 +93,7 @@ func _build() -> void:
 
 	# --- Six upgrade rows (right half) ---
 	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 7)
+	_rows_box.add_theme_constant_override("separation", 6)
 	add_child(_rows_box)
 
 
@@ -117,7 +118,8 @@ func _build_preview_scene() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("fff2d6")
 	sun.light_energy = 1.0
-	sun.shadow_enabled = true
+	# No shadow map in the small preview: cheaper and safer on GL drivers.
+	sun.shadow_enabled = false
 	sun.rotation_degrees = Vector3(-48, 35, 0)
 	_preview_vp.add_child(sun)
 	var fill := DirectionalLight3D.new()
@@ -252,29 +254,28 @@ func _rebuild_rows() -> void:
 		var affordable := (not maxed) and wallet >= cost
 		var border := UiKit.ORANGE if affordable else Color(1, 1, 1, 0.1)
 		var row := UiKit.panel(Color(0.1, 0.16, 0.31, 0.92), 20, false, border, 2)
-		row.custom_minimum_size = Vector2(0, 86)
 		var sb: StyleBoxFlat = row.get_theme_stylebox("panel")
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
-		sb.content_margin_top = 6
-		sb.content_margin_bottom = 6
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		var icon := GameIcon.new(ICONS[track], 42, Color(ICON_COLORS[track]))
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(icon)
 		var mid := VBoxContainer.new()
-		mid.add_theme_constant_override("separation", 1)
+		mid.add_theme_constant_override("separation", 0)
 		mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var name_l := UiKit.label(Economy.TRACK_NAMES[track], 24, UiKit.CREAM)
+		var name_l := UiKit.label(Economy.TRACK_NAMES[track], 22, UiKit.CREAM)
 		mid.add_child(name_l)
-		var pips := Pips.new(lv, Tuning.UPGRADE_MAX_LEVEL, Vector2(170, 13))
+		var pips := Pips.new(lv, Tuning.UPGRADE_MAX_LEVEL, Vector2(170, 12))
 		pips.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		mid.add_child(pips)
-		var eff := UiKit.label(_effect_text(track, lv), 17, UiKit.MUTED)
+		var eff := UiKit.label(_effect_text(track, lv), 16, UiKit.MUTED)
 		mid.add_child(eff)
-		var next_l := UiKit.label(_next_text(track, lv), 15, UiKit.GOLD if not maxed else UiKit.GREEN)
+		var next_l := UiKit.label(_next_text(track, lv), 14, UiKit.GOLD if not maxed else UiKit.GREEN)
 		next_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		mid.add_child(next_l)
 		h.add_child(mid)
@@ -320,17 +321,24 @@ func _layout() -> void:
 	_title.size = Vector2(vs.x - 360, 66)
 	_wallet_panel.position = Vector2(vs.x - 24 - 262, 14)
 	_wallet_panel.size = Vector2(262, 60)
+	# Left column: preview, paint buttons, LAUNCH. It grows/shrinks with the
+	# screen so the layout holds on 16:10 tablets as well as 16:9.
+	_left_w = clampf(vs.x * 0.38, 360.0, 486.0)
+	var launch_y := vs.y - 84.0
 	_preview_frame.position = Vector2(22, 86)
-	_preview_frame.size = Vector2(486, 474)
-	_paint_row.position = Vector2(22, 568)
-	_paint_row.size = Vector2(486, 50)
-	_launch_btn.position = Vector2(22, vs.y - 84.0)
+	_paint_row.position = Vector2(22, launch_y - 68.0)
+	_paint_row.size = Vector2(_left_w, 50)
+	var preview_h := clampf(_paint_row.position.y - 8.0 - 86.0, 240.0, 474.0)
+	_preview_frame.size = Vector2(_left_w, preview_h)
+	_launch_btn.position = Vector2(22, launch_y)
 	_launch_btn.size = Vector2(252, 68)
-	_toast.position = Vector2(286, vs.y - 68.0)
+	_toast.position = Vector2(286, launch_y + 16.0)
 	_toast.size = Vector2(250, 40)
-	var rx := 526.0
+	# Right column: the six rows share all the free height, so the last row
+	# always ends above the bottom edge of the safe area.
+	var rx := 22.0 + _left_w + 18.0
 	_rows_box.position = Vector2(rx, 86)
-	_rows_box.size = Vector2(vs.x - rx - 20.0, vs.y - 100.0)
+	_rows_box.size = Vector2(vs.x - rx - 18.0, maxf(vs.y - 86.0 - 12.0, 200.0))
 
 
 func _process(delta: float) -> void:

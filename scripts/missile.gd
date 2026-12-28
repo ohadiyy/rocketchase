@@ -17,6 +17,7 @@ var levels := {"engine": 0, "fins": 0, "hull": 0, "warhead": 0, "sensors": 0, "a
 var _model_root: Node3D
 var _flame_outer: MeshInstance3D
 var _flame_inner: MeshInstance3D
+var _flame_glow: MeshInstance3D
 var _smoke: CPUParticles3D
 var _rainbow: CPUParticles3D
 var _damage_smoke: CPUParticles3D
@@ -98,9 +99,9 @@ func rebuild() -> void:
 	mi.mesh = World.build_colored_mesh(parts)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.55
-	mat.metallic = 0.15
-	mat.metallic_specular = 0.6
+	mat.roughness = 0.42
+	mat.metallic = 0.25
+	mat.metallic_specular = 0.7
 	mi.material_override = mat
 	_model_root.add_child(mi)
 
@@ -113,6 +114,10 @@ func rebuild() -> void:
 	_model_root.add_child(_flame_inner)
 	_flame_outer.rotation = Vector3(PI * 0.5, 0, 0)
 	_flame_inner.rotation = Vector3(PI * 0.5, 0, 0)
+	# Additive halo so the engine reads as a light source (fake bloom).
+	_flame_glow = Fx.glow_sprite(3.4, Color(1.0, 0.62, 0.22, 0.85))
+	_flame_glow.position = Vector3(0, 0, 4.2)
+	_model_root.add_child(_flame_glow)
 
 	# Sensor blinking light.
 	if sensors_lv > 0:
@@ -176,16 +181,8 @@ func _build_smoke() -> void:
 	_smoke.scale_amount_max = 1.8
 	_smoke.angle_min = 0.0
 	_smoke.angle_max = 360.0
-	var puff := SphereMesh.new()
-	puff.radius = 0.55
-	puff.height = 1.1
-	puff.radial_segments = 6
-	puff.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1, 1, 1, 1)
+	var puff := Fx.puff_quad(1.5)
+	var mat := Fx.puff_material()
 	var grad := Gradient.new()
 	grad.set_color(0, Color(0.95, 0.95, 0.97, 0.75))
 	grad.set_color(1, Color(0.8, 0.82, 0.88, 0.0))
@@ -209,15 +206,8 @@ func _build_smoke() -> void:
 	_rainbow.initial_velocity_max = 4.0
 	_rainbow.scale_amount_min = 0.5
 	_rainbow.scale_amount_max = 1.1
-	var puff2 := SphereMesh.new()
-	puff2.radius = 0.45
-	puff2.height = 0.9
-	puff2.radial_segments = 6
-	puff2.rings = 3
-	var mat2 := StandardMaterial3D.new()
-	mat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat2.vertex_color_use_as_albedo = true
-	mat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var puff2 := Fx.puff_quad(1.2)
+	var mat2 := Fx.puff_material()
 	puff2.material = mat2
 	_rainbow.mesh = puff2
 	var rb := Gradient.new()
@@ -243,15 +233,8 @@ func _build_smoke() -> void:
 	_damage_smoke.initial_velocity_max = 7.0
 	_damage_smoke.scale_amount_min = 0.8
 	_damage_smoke.scale_amount_max = 2.0
-	var puff3 := SphereMesh.new()
-	puff3.radius = 0.6
-	puff3.height = 1.2
-	puff3.radial_segments = 6
-	puff3.rings = 3
-	var mat3 := StandardMaterial3D.new()
-	mat3.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat3.vertex_color_use_as_albedo = true
-	mat3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var puff3 := Fx.puff_quad(1.6)
+	var mat3 := Fx.puff_material()
 	puff3.material = mat3
 	_damage_smoke.mesh = puff3
 	var grad3 := Gradient.new()
@@ -278,6 +261,11 @@ func set_flame(power: float, boost: float, active: bool = true) -> void:
 	_flame_inner.visible = active
 	_flame_outer.scale = Vector3(width, length, width)
 	_flame_inner.scale = Vector3(width, length * 0.92, width)
+	if _flame_glow != null:
+		_flame_glow.visible = active
+		var gs := 0.8 + power * 0.3 + boost * 0.6
+		_flame_glow.scale = Vector3(gs, gs, gs)
+		_flame_glow.position = Vector3(0, 0, 2.6 + length * 0.7)
 	if _sensor_light != null:
 		_sensor_light.visible = fmod(_time, 1.2) < 0.6
 

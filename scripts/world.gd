@@ -20,13 +20,21 @@ var quality := "Auto"
 var _rng := RandomNumberGenerator.new()
 var _snow: CPUParticles3D
 var _low_quality := false
+var _mobile := false
+
+
+## "Auto" picks the light profile on Android phones/tablets to keep the
+## OpenGL driver and memory load low.
+static func is_low_quality(q: String) -> bool:
+	return q == "Low" or (q == "Auto" and OS.has_feature("mobile"))
 
 
 func build(p_sky_index: int, p_quality: String = "Auto") -> void:
 	sky_index = clampi(p_sky_index, 0, Economy.SKY_NAMES.size() - 1)
 	sky = SkyData.get_sky(sky_index)
 	quality = p_quality
-	_low_quality = quality == "Low"
+	_mobile = OS.has_feature("mobile")
+	_low_quality = is_low_quality(quality)
 	terrain = SkyData.Terrain.new(sky)
 	_rng.seed = int(sky["seed"]) + 99
 	_build_environment()
@@ -91,17 +99,18 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_res := Sky.new()
-	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = sky["sky_top"]
-	mat.sky_horizon_color = sky["sky_horizon"]
-	mat.sky_curve = 0.12
-	mat.sky_energy_multiplier = 1.0
-	mat.ground_bottom_color = sky["sky_ground"]
-	mat.ground_horizon_color = sky["sky_horizon"]
-	mat.ground_curve = 0.08
-	mat.sun_angle_max = 9.0
-	mat.sun_curve = 0.08
-	sky_res.sky_material = mat
+	var smat := ShaderMaterial.new()
+	smat.shader = load("res://shaders/sky.gdshader")
+	smat.set_shader_parameter("top_color", sky["sky_top"])
+	smat.set_shader_parameter("horizon_color", sky["sky_horizon"])
+	smat.set_shader_parameter("ground_color", sky["sky_ground"])
+	smat.set_shader_parameter("sun_color", sky["sun_color"])
+	smat.set_shader_parameter("sun_dir", -(sky["sun_dir"] as Vector3).normalized())
+	smat.set_shader_parameter("sun_glow", 1.6 if sky_index == 4 else 1.0)
+	var top_luma: float = (sky["sky_top"] as Color).get_luminance()
+	smat.set_shader_parameter("star_strength", clampf(0.9 - top_luma * 3.0, 0.0, 0.8))
+	sky_res.sky_material = smat
+	sky_res.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky_res
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = sky["ambient"]
@@ -129,10 +138,13 @@ func _build_sun() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = sky["sun_color"]
 	sun.light_energy = float(sky["sun_energy"])
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 420.0
-	sun.directional_shadow_blend_splits = true
+	# No real-time sun shadows on Android (v1.0.2): the extra shadow pass is the
+	# most expensive and most driver-sensitive part of the old look. The fill
+	# light and vertex colours keep the scene readable.
+	sun.shadow_enabled = not _mobile
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if _low_quality else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 240.0 if _low_quality else 420.0
+	sun.directional_shadow_blend_splits = not _low_quality
 	sun.shadow_bias = 0.08
 	sun.shadow_normal_bias = 1.4
 	var dir: Vector3 = (sky["sun_dir"] as Vector3).normalized()
@@ -218,15 +230,10 @@ func _build_terrain() -> void:
 	var mesh := st.commit()
 	terrain_mesh = MeshInstance3D.new()
 	terrain_mesh.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	mat.metallic = 0.0
-	mat.metallic_specular = 0.05
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/terrain.gdshader")
 	terrain_mesh.material_override = mat
-	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not _low_quality else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (not _low_quality and not _mobile) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain_mesh.extra_cull_margin = 100.0
 	add_child(terrain_mesh)
 
@@ -249,15 +256,17 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, cx: float, cz
 func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(6400, 6400)
-	plane.subdivide_width = 1
-	plane.subdivide_depth = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(sky["water"], 0.88)
-	mat.metallic = 0.2
-	mat.roughness = 0.08
-	mat.metallic_specular = 0.7
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	plane.subdivide_width = 32 if _mobile else 48
+	plane.subdivide_depth = 32 if _mobile else 48
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/water.gdshader")
+	var wcol: Color = sky["water"]
+	mat.set_shader_parameter("deep_color", wcol.darkened(0.35))
+	mat.set_shader_parameter("sky_color", (sky["sky_horizon"] as Color).lerp(wcol, 0.35).lightened(0.05))
+	mat.set_shader_parameter("foam_color", Color("f4fbff"))
+	mat.set_shader_parameter("alpha_min", 0.92 if _mobile else 0.86)
+	mat.set_shader_parameter("wave_height", 0.45 if _mobile else 0.6)
+	mat.set_shader_parameter("wave_speed", 0.85)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = mat
@@ -269,15 +278,16 @@ func _build_water() -> void:
 # ----------------------------------------------------------------- Clouds --
 
 func _build_clouds() -> void:
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 1.4
-	mesh.radial_segments = 8
-	mesh.rings = 4
+	# Soft billboard puffs read as clouds far better than shaded blobs.
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(1.0, 1.0)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(sky["cloud"], 0.93)
+	mat.albedo_color = Color(sky["cloud"], 0.82)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = Fx.soft_texture()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var count := 14 if _low_quality else 30
 	var xforms: Array[Transform3D] = []
@@ -295,8 +305,8 @@ func _build_clouds() -> void:
 		var blobs := 3 if _low_quality else 5
 		for b in range(blobs):
 			var off := Vector3(_rng.randf_range(-1.2, 1.2) * s, _rng.randf_range(-0.18, 0.18) * s, _rng.randf_range(-1.0, 1.0) * s)
-			var bs := s * _rng.randf_range(0.55, 1.0)
-			xforms.append(Transform3D(Basis().scaled(Vector3(bs, bs * 0.55, bs)), center + off))
+			var bs := s * _rng.randf_range(1.1, 1.9)
+			xforms.append(Transform3D(Basis().scaled(Vector3(bs, bs * 0.85, bs)), center + off))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -629,6 +639,10 @@ func _make_lighthouse() -> Node3D:
 	mi.mesh = mesh
 	mi.material_override = _flat_mat(Color("ffffff"))
 	node.add_child(mi)
+	# Warm lamp glow (fake bloom: works without post-processing).
+	var lamp := Fx.glow_sprite(34.0, Color(1.0, 0.9, 0.55, 0.9))
+	lamp.position = Vector3(0, 21.0, 0)
+	node.add_child(lamp)
 	return node
 
 
@@ -653,10 +667,12 @@ func _build_snow() -> void:
 	_snow.scale_amount_min = 0.25
 	_snow.scale_amount_max = 0.55
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.7, 0.7)
+	quad.size = Vector2(0.8, 0.8)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = Fx.soft_texture()
 	mat.albedo_color = Color(1, 1, 1, 0.9)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	quad.material = mat

@@ -34,6 +34,7 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade_layer.add_child(_fade)
+	Diag.begin_run()
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size()):
 		if args[i] == "--shots" and i + 1 < args.size():
@@ -114,6 +115,7 @@ func _apply_safe_area(c: Control) -> void:
 
 
 func _clear_screen() -> void:
+	Diag.line("clear_screen (%s)" % current_kind)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	Audio.set_flight(false)
@@ -187,8 +189,13 @@ func _on_back() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_on_back()
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_on_back()
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
+			Diag.end_run()
+		NOTIFICATION_APPLICATION_RESUMED:
+			Diag.resume_run()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -202,6 +209,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _build_start() -> void:
 	current_kind = "start"
+	Diag.line("build start (quality=%s)" % str(Save.setting("quality")))
 	var sky := Save.selected_sky()
 	_menu_world = World.new()
 	_menu_world.name = "MenuWorld"
@@ -264,6 +272,7 @@ func _build_skies() -> void:
 
 func _build_upgrades() -> void:
 	current_kind = "upgrades"
+	Diag.line("build upgrades")
 	var menu := MenuUpgrades.new()
 	menu.name = "MenuUpgrades"
 	add_child(menu)
@@ -298,6 +307,7 @@ func _build_help() -> void:
 
 func _start_game(sky_index: int, tour: bool = false) -> void:
 	current_kind = "game"
+	Diag.line("build game sky=%d" % sky_index)
 	var g := Game.new()
 	g.name = "Game"
 	add_child(g)

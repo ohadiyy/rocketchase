@@ -173,7 +173,7 @@ func _build_list() -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(note)
 	_note_labels.append(note)
-	var note2 := UiKit.label("Version 1.0.1 · No ads, no purchases, no account. Uninstalling deletes your progress.", 18, UiKit.MUTED)
+	var note2 := UiKit.label("Version 1.0.2 · No ads, no purchases, no account. Uninstalling deletes your progress.", 18, UiKit.MUTED)
 	note2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(note2)
 	_note_labels.append(note2)

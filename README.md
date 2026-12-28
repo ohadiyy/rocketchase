@@ -41,7 +41,7 @@ They are captured on every push by the CI screenshot job (see below).
 ## Install the APK (Android tablet)
 
 1. Open the [Releases](../../releases) page and download `rocketchase.apk` from the
-   latest release (`v1.0.1`), or download the `rocketchase-apk` artifact of the latest
+   latest release (`v1.0.2`), or download the `rocketchase-apk` artifact of the latest
    green workflow run.
 2. Allow "Install unknown apps" for your file manager / browser, then open the APK.
 3. The APK is debug-signed (fine for sideloading), package `com.ohadapps.rocketchase`,
@@ -191,6 +191,22 @@ own force model, the force model (and the mandatory physics test ranges) won:
     labels and the results panel are clamped/grown to fit the screen; markers draw under
     the HUD panels; upgrade rows show their "Next" text under the effect line so it
     never wraps or clips.
+14. **Graphics pass (v1.0.2).** Custom lightweight shaders add a gradient sky with sun
+    disc, halo and stars on dark skies (`shaders/sky.gdshader`), a stylised sea with
+    rolling waves and fresnel sky blend (`shaders/water.gdshader`), and terrain grain
+    plus valley shading (`shaders/terrain.gdshader`). Glow is faked with additive
+    billboard sprites (`scripts/fx.gd`) on the engine flame, fireballs, embers, the
+    golden plane and the lighthouse lamp, because the Compatibility (OpenGL) renderer
+    used on Android has no bloom. Clouds, smoke, contrails, snow and sparkles use soft
+    procedural puff textures, FXAA is on (`screen_space_aa=1`), and the missile/plane
+    materials are less flat. No new image or audio assets were added; all textures are
+    generated at runtime.
+15. **Crash hardening and diagnostics (v1.0.2).** On Android the "Auto" quality now
+    uses the light profile, the real-time sun shadow pass is off (terrain never casts
+    shadows there), the sea mesh is coarser, and the upgrades preview SubViewport is
+    smaller and renders no shadow map. `scripts/diag.gd` writes one small log per run to
+    `user://rocketchase.log` (device, renderer, window/safe area, screen changes) and
+    marks whether the run ended cleanly, so a remaining crash can be traced.
 
 ## Credits
 

@@ -88,7 +88,7 @@ func _build() -> void:
 	_hint.visible = runs == 0
 	add_child(_hint)
 
-	_version = UiKit.label("v1.0.1", 18, Color(1, 1, 1, 0.75), 6)
+	_version = UiKit.label("v1.0.2", 18, Color(1, 1, 1, 0.75), 6)
 	add_child(_version)
 
 

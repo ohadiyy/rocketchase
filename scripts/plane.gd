@@ -206,16 +206,7 @@ func _build_model() -> void:
 		_sparkle.initial_velocity_max = 3.0
 		_sparkle.scale_amount_min = 0.25
 		_sparkle.scale_amount_max = 0.6
-		var star := SphereMesh.new()
-		star.radius = 0.5
-		star.height = 1.0
-		star.radial_segments = 4
-		star.rings = 2
-		var smat := StandardMaterial3D.new()
-		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		smat.vertex_color_use_as_albedo = true
-		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		star.material = smat
+		var star := Fx.additive_particle_quad(1.3)
 		_sparkle.mesh = star
 		var grad := Gradient.new()
 		grad.set_color(0, Color(1.0, 0.95, 0.55, 1.0))
@@ -237,15 +228,8 @@ func _build_model() -> void:
 		_trail.initial_velocity_max = 1.5
 		_trail.scale_amount_min = 0.45
 		_trail.scale_amount_max = 0.9
-		var puff := SphereMesh.new()
-		puff.radius = 0.5
-		puff.height = 1.0
-		puff.radial_segments = 5
-		puff.rings = 2
-		var tmat := StandardMaterial3D.new()
-		tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		tmat.vertex_color_use_as_albedo = true
-		tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var puff := Fx.puff_quad(1.5)
+		var tmat := Fx.puff_material()
 		puff.material = tmat
 		_trail.mesh = puff
 		var tgrad := Gradient.new()

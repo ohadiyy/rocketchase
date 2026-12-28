@@ -10,6 +10,8 @@ var _age := 0.0
 var _life := 2.6
 var _fire: MeshInstance3D
 var _fire_mat: StandardMaterial3D
+var _glow: MeshInstance3D
+var _glow_mat: StandardMaterial3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _light: OmniLight3D
@@ -37,6 +39,7 @@ func _build(color: Color) -> void:
 			_build_debris(12 + _rng.randi_range(0, 8), 5.5, 20.0, color)
 			_build_smoke(1.3, 30.0)
 			_build_ring(22.0)
+			_build_embers(26.0, 14)
 			_build_light(Color("ffb04a"), 7.0, 55.0)
 			_life = 2.6
 		"crash":
@@ -45,6 +48,7 @@ func _build(color: Color) -> void:
 			_build_debris(18, 11.0, 24.0, Color("f4f1ea"))
 			_build_smoke(1.6, 42.0)
 			_build_ring(58.0)
+			_build_embers(34.0, 22)
 			_build_light(Color("ff9a3c"), 10.0, 120.0)
 			_life = 2.8
 		"splash":
@@ -55,6 +59,7 @@ func _build(color: Color) -> void:
 			_build_fireball(6.0, Color("ffb04a"))
 			_build_debris(3, 4.0, 6.0, Color("f4f1ea"), Vector3(1.6, 0.6, 2.2))
 			_build_smoke(1.2, 18.0)
+			_build_embers(18.0, 10)
 			_build_light(Color("ffb04a"), 4.0, 40.0)
 			_life = 2.6
 
@@ -85,6 +90,12 @@ func _build_fireball(radius: float, color: Color) -> void:
 	_fire.set_meta("radius", radius)
 	_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fire)
+	# Additive glow halo around the fireball (fake bloom).
+	_glow = Fx.glow_sprite(radius * 3.4, Color(color.r, color.g, color.b, 0.8))
+	_glow_mat = _glow.material_override as StandardMaterial3D
+	_glow.position = Vector3(0, 0.6 * _scale, 0)
+	_glow.set_meta("radius", radius)
+	add_child(_glow)
 
 
 func _build_debris(count: int, speed: float, gravity: float, color: Color, size_override: Vector3 = Vector3.ZERO) -> void:
@@ -128,15 +139,8 @@ func _build_smoke(life: float, speed: float, color: Color = Color(0.16, 0.15, 0.
 	_smoke.damping_max = 12.0
 	_smoke.scale_amount_min = 1.2 * _scale
 	_smoke.scale_amount_max = 3.2 * _scale
-	var puff := SphereMesh.new()
-	puff.radius = 1.0
-	puff.height = 2.0
-	puff.radial_segments = 6
-	puff.rings = 3
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var puff := Fx.puff_quad(2.6)
+	var m := Fx.puff_material()
 	puff.material = m
 	_smoke.mesh = puff
 	var grad := Gradient.new()
@@ -145,6 +149,32 @@ func _build_smoke(life: float, speed: float, color: Color = Color(0.16, 0.15, 0.
 	_smoke.color_ramp = grad
 	add_child(_smoke)
 	_smoke.emitting = true
+
+
+func _build_embers(speed: float, count: int) -> void:
+	# Bright sparks that fly out and fall (additive soft dots).
+	var p := CPUParticles3D.new()
+	p.amount = count
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.local_coords = false
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 180.0
+	p.gravity = Vector3(0, -14.0, 0)
+	p.initial_velocity_min = speed * 0.35
+	p.initial_velocity_max = speed
+	p.damping_min = 4.0
+	p.damping_max = 9.0
+	p.scale_amount_min = 0.5 * _scale
+	p.scale_amount_max = 1.2 * _scale
+	p.mesh = Fx.additive_particle_quad(1.1 * _scale)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.92, 0.6, 1.0))
+	grad.set_color(1, Color(1.0, 0.35, 0.1, 0.0))
+	p.color_ramp = grad
+	add_child(p)
+	p.emitting = true
 
 
 func _build_ring(radius: float) -> void:
@@ -219,6 +249,12 @@ func _process(delta: float) -> void:
 		_fire.scale = Vector3.ONE * maxf(s, 0.01)
 		_fire_mat.albedo_color.a = 0.92 * fade
 		_fire.visible = fade > 0.01
+		if _glow != null:
+			var gr: float = float(_glow.get_meta("radius"))
+			var gs: float = gr * (1.6 + 1.3 * clampf(_age / 0.28, 0.0, 1.0)) * (0.35 + 0.65 * fade)
+			_glow.scale = Vector3(gs, gs, gs)
+			_glow_mat.albedo_color.a = 0.8 * fade
+			_glow.visible = fade > 0.01
 	if _ring != null:
 		var rr: float = float(_ring.get_meta("radius"))
 		var t := clampf(_age / 0.5, 0.0, 1.0)
