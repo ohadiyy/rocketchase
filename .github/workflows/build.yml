@@ -1,0 +1,148 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_TPL_DIR: 4.8.stable
+
+jobs:
+  build:
+    name: Test + export Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Godot 4.8 headless + export templates
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/tools" "$HOME/.local/share/godot/export_templates"
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d "$HOME/tools"
+          sudo ln -sf "$HOME/tools/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p /tmp/tpl
+          unzip -q -o /tmp/templates.tpz -d /tmp/tpl
+          rm -rf "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}"
+          mv /tmp/tpl/templates "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}"
+          ls "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}" | grep -E 'android|version' || true
+
+      - name: Configure Godot editor settings (Android SDK, debug keystore)
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK"
+          ls "$SDK" || true
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/android_debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          cat "$HOME/.config/godot/editor_settings-4.8.tres"
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Physics + balance tests
+        run: |
+          set -euo pipefail
+          if [ -f tests/physics_test.gd ]; then godot --headless --path . --script tests/physics_test.gd; else echo "physics_test.gd not present yet"; fi
+          if [ -f tests/balance_test.gd ]; then godot --headless --path . --script tests/balance_test.gd; else echo "balance_test.gd not present yet"; fi
+
+      - name: Export Android APK (debug-signed, installable)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/rocketchase.apk
+          ls -la build/rocketchase.apk
+          unzip -l build/rocketchase.apk | grep -E 'lib/arm64-v8a|AndroidManifest' | head -5 || true
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocketchase-apk
+          path: build/rocketchase.apk
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/rocketchase.apk
+          generate_release_notes: true
+
+  screenshots:
+    name: CI screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 + Xvfb + software OpenGL
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libgl1 > /dev/null
+          mkdir -p "$HOME/tools"
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d "$HOME/tools"
+          sudo ln -sf "$HOME/tools/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Capture screenshots (scripted tour)
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots
+          if [ -f tools/tour_mode.gd ] || grep -q "shots" scripts/main.gd; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
+              godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
+              --audio-driver Dummy --resolution 1280x720 -- \
+              --shots "$PWD/docs/screenshots"
+          else
+            echo "Tour mode is not implemented yet"
+            exit 1
+          fi
+          ls -la docs/screenshots
+          test "$(ls docs/screenshots/*.png 2>/dev/null | wc -l)" -ge 1
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocketchase-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+
+      - name: Commit screenshots to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          if git diff --cached --quiet; then
+            echo "No screenshot changes"
+          else
+            git commit -m "Update CI screenshots [skip ci]"
+            git push
+          fi
