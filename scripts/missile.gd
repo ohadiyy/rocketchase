@@ -115,7 +115,7 @@ func rebuild() -> void:
 	_flame_outer.rotation = Vector3(PI * 0.5, 0, 0)
 	_flame_inner.rotation = Vector3(PI * 0.5, 0, 0)
 	# Additive halo so the engine reads as a light source (fake bloom).
-	_flame_glow = Fx.glow_sprite(2.2, Color(1.0, 0.55, 0.18, 0.45))
+	_flame_glow = Fx.glow_sprite(1.9, Color(1.0, 0.55, 0.18, 0.36))
 	_flame_glow.position = Vector3(0, 0, 4.0)
 	_model_root.add_child(_flame_glow)
 
