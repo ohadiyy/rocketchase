@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           mkdir -p docs/screenshots
           if [ -f tools/tour_mode.gd ] || grep -q "shots" scripts/main.gd; then
-            LIBGL_ALWAYS_SOFTWARE=1 RC_DEBUG_MARKERS=1 xvfb-run -a -s "-screen 0 1280x720x24" \
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" \
               godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
               --audio-driver Dummy --resolution 1280x720 -- \
               --shots "$PWD/docs/screenshots"
