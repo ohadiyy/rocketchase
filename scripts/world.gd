@@ -261,12 +261,11 @@ func _build_water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
 	var wcol: Color = sky["water"]
-	mat.set_shader_parameter("deep_color", wcol.darkened(0.35))
-	mat.set_shader_parameter("sky_color", (sky["sky_horizon"] as Color).lerp(wcol, 0.35).lightened(0.05))
-	mat.set_shader_parameter("foam_color", Color("f4fbff"))
-	mat.set_shader_parameter("alpha_min", 0.92 if _mobile else 0.86)
+	mat.set_shader_parameter("deep_color", wcol.darkened(0.28))
+	mat.set_shader_parameter("sky_color", (sky["sky_horizon"] as Color).lerp(wcol, 0.55).darkened(0.06))
+	mat.set_shader_parameter("alpha_min", 0.93 if _mobile else 0.90)
 	mat.set_shader_parameter("wave_height", 0.45 if _mobile else 0.6)
-	mat.set_shader_parameter("wave_speed", 0.85)
+	mat.set_shader_parameter("wave_speed", 0.7)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = mat
@@ -282,7 +281,7 @@ func _build_clouds() -> void:
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(1.0, 1.0)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(sky["cloud"], 0.82)
+	mat.albedo_color = Color(sky["cloud"], 0.88)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -302,10 +301,13 @@ func _build_clouds() -> void:
 		# the fly-through whiteout check.
 		var center := Vector3(cx, cy, cz)
 		cloud_centers.append(center)
-		var blobs := 3 if _low_quality else 5
+		# A cloud is a row of big overlapping puffs: wide in the middle, small
+		# at the ends, so the soft billboards read as one shape.
+		var blobs := 4 if _low_quality else 6
 		for b in range(blobs):
-			var off := Vector3(_rng.randf_range(-1.2, 1.2) * s, _rng.randf_range(-0.18, 0.18) * s, _rng.randf_range(-1.0, 1.0) * s)
-			var bs := s * _rng.randf_range(1.1, 1.9)
+			var t := -1.0 + 2.0 * float(b) / float(maxi(blobs - 1, 1))
+			var off := Vector3(t * s * 1.0 + _rng.randf_range(-0.15, 0.15) * s, _rng.randf_range(-0.1, 0.16) * s + 0.12 * s * (1.0 - absf(t)), _rng.randf_range(-0.35, 0.35) * s)
+			var bs := s * _rng.randf_range(1.5, 2.1) * (1.0 - 0.3 * absf(t))
 			xforms.append(Transform3D(Basis().scaled(Vector3(bs, bs * 0.85, bs)), center + off))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
