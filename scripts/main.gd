@@ -19,12 +19,19 @@ var _menu_planes: Array[TargetPlane] = []
 var _menu_center := Vector3.ZERO
 var _menu_time := 0.0
 var _splash_layer: CanvasLayer = null
+var _menu_pad: Node3D = null
+# Android only: 3D worlds are kept in a small cache and handed between the
+# menu and a run, never freed on a screen change (v1.0.3).
+var _keep_worlds := false
+var _world_cache: Dictionary = {}
+var _world_order: Array[String] = []
 
 var shots_dir := ""
 var _tour := false
 
 
 func _ready() -> void:
+	_keep_worlds = World.is_mobile()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fade_layer = CanvasLayer.new()
 	_fade_layer.layer = 80
@@ -114,6 +121,57 @@ func _apply_safe_area(c: Control) -> void:
 	c.offset_bottom = -ins.w
 
 
+func _drop_menu_extras() -> void:
+	if _menu_missile != null and is_instance_valid(_menu_missile):
+		_menu_missile.queue_free()
+	_menu_missile = null
+	for pl in _menu_planes:
+		if is_instance_valid(pl):
+			pl.queue_free()
+	_menu_planes.clear()
+	if _menu_pad != null and is_instance_valid(_menu_pad):
+		_menu_pad.queue_free()
+	_menu_pad = null
+
+
+func _stash_world(w: World) -> void:
+	if w == null or not is_instance_valid(w):
+		return
+	var key := "%d|%s" % [w.sky_index, w.quality]
+	if _world_cache.has(key) and _world_cache[key] != w and is_instance_valid(_world_cache[key]):
+		w.queue_free()
+		return
+	var p := w.get_parent()
+	if p != null and p != self:
+		p.remove_child(w)
+	if w.get_parent() == null:
+		add_child(w)
+	w.visible = false
+	_world_cache[key] = w
+	_world_order.erase(key)
+	_world_order.append(key)
+	while _world_order.size() > 2:
+		var old_key: String = _world_order.pop_front()
+		var old: World = _world_cache.get(old_key)
+		_world_cache.erase(old_key)
+		if old != null and is_instance_valid(old):
+			old.queue_free()
+
+
+func _take_world(sky_index: int, quality: String) -> World:
+	var key := "%d|%s" % [sky_index, quality]
+	if not _world_cache.has(key):
+		return null
+	var w: World = _world_cache[key]
+	_world_cache.erase(key)
+	_world_order.erase(key)
+	if w == null or not is_instance_valid(w):
+		return null
+	if w.get_parent() == self:
+		remove_child(w)
+	return w
+
+
 func _clear_screen() -> void:
 	Diag.line("clear_screen (%s)" % current_kind)
 	get_tree().paused = false
@@ -121,20 +179,24 @@ func _clear_screen() -> void:
 	Audio.set_flight(false)
 	Audio.set_paused(false)
 	if _game != null:
+		if _keep_worlds and _game.world != null and is_instance_valid(_game.world):
+			_stash_world(_game.world)
 		_game.queue_free()
 		_game = null
 	if current != null:
 		current.queue_free()
 		current = null
 	current_kind = ""
+	_drop_menu_extras()
 	if _menu_world != null:
-		_menu_world.queue_free()
+		if _keep_worlds:
+			_stash_world(_menu_world)
+		else:
+			_menu_world.queue_free()
 		_menu_world = null
 	if _menu_rig != null:
 		_menu_rig.queue_free()
 		_menu_rig = null
-	_menu_missile = null
-	_menu_planes.clear()
 
 
 # ---------------------------------------------------------- Navigation --
@@ -211,11 +273,18 @@ func _build_start() -> void:
 	current_kind = "start"
 	Diag.line("build start (quality=%s)" % str(Save.setting("quality")))
 	var sky := Save.selected_sky()
-	_menu_world = World.new()
-	_menu_world.name = "MenuWorld"
-	add_child(_menu_world)
-	_menu_world.build(sky, String(Save.setting("quality")))
+	var quality := String(Save.setting("quality"))
+	_menu_world = _take_world(sky, quality) if _keep_worlds else null
+	if _menu_world != null:
+		_menu_world.name = "MenuWorld"
+		_menu_world.visible = true
+	else:
+		_menu_world = World.new()
+		_menu_world.name = "MenuWorld"
+		add_child(_menu_world)
+		_menu_world.build(sky, quality)
 	var pad := World.add_launch_pad(_menu_world, _menu_world)
+	_menu_pad = pad["node"]
 	var start_pos: Vector3 = pad["start"]
 	var dir: Vector3 = pad["dir"]
 	_menu_center = start_pos + dir * 10.0
@@ -314,7 +383,10 @@ func _start_game(sky_index: int, tour: bool = false) -> void:
 	_game = g
 	g.exit_to_menu.connect(_on_game_exit)
 	g.open_upgrades.connect(_on_game_upgrades)
-	g.setup(sky_index, tour)
+	var reused: World = null
+	if _keep_worlds:
+		reused = _take_world(sky_index, String(Save.setting("quality")))
+	g.setup(sky_index, tour, reused)
 
 
 # ------------------------------------------------------------- Frame loop --

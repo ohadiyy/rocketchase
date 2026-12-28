@@ -16,6 +16,8 @@ var _wallet_amount: Label
 var _preview_frame: PanelContainer
 var _preview_vp: SubViewport
 var _preview_missile: MissileVisual
+var _preview_icon: GameIcon = null
+var _preview_paint: Label = null
 var _preview_time := 0.0
 var _paint_row: HBoxContainer
 var _rows_box: VBoxContainer
@@ -57,18 +59,39 @@ func _build() -> void:
 	# --- Missile preview on its pad (left half) ---
 	_preview_frame = UiKit.panel(Color(0.07, 0.12, 0.25, 0.95), 26, true, Color(1, 1, 1, 0.14), 2)
 	_preview_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var container := SubViewportContainer.new()
-	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview_vp = SubViewport.new()
-	_preview_vp.own_world_3d = true
-	_preview_vp.transparent_bg = false
-	_preview_vp.size = Vector2i(400, 380)
-	_preview_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	container.add_child(_preview_vp)
-	_preview_frame.add_child(container)
+	if World.is_mobile():
+		# Android: a drawn hangar card instead of a second 3D world. A
+		# SubViewport with its own 3D scene crashed the OpenGL driver on some
+		# tablets when the screen closed (v1.0.3).
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_preview_icon = GameIcon.new("rocket", 190, Color.WHITE)
+		_preview_icon.set_anchors_preset(Control.PRESET_CENTER)
+		_preview_icon.offset_left = -95
+		_preview_icon.offset_top = -150
+		_preview_icon.offset_right = 95
+		_preview_icon.offset_bottom = 40
+		holder.add_child(_preview_icon)
+		_preview_paint = UiKit.label("", 24, UiKit.CREAM)
+		_preview_paint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_preview_paint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		_preview_paint.offset_top = -92
+		_preview_paint.offset_bottom = -50
+		holder.add_child(_preview_paint)
+		_preview_frame.add_child(holder)
+	else:
+		var container := SubViewportContainer.new()
+		container.stretch = true
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_preview_vp = SubViewport.new()
+		_preview_vp.own_world_3d = true
+		_preview_vp.transparent_bg = false
+		_preview_vp.size = Vector2i(400, 380)
+		_preview_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		container.add_child(_preview_vp)
+		_preview_frame.add_child(container)
+		_build_preview_scene()
 	add_child(_preview_frame)
-	_build_preview_scene()
 
 	_paint_row = HBoxContainer.new()
 	_paint_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -176,6 +199,8 @@ func _rebuild_all() -> void:
 	_rebuild_paints()
 	if _preview_missile != null:
 		_preview_missile.set_loadout(Save.levels(), String(Save.data["paint"]), Economy.rainbow_unlocked(int(Save.record("total_planes"))))
+	if _preview_paint != null:
+		_preview_paint.text = "Your missile · %s paint" % String(Save.data["paint"]).capitalize()
 
 
 func _rebuild_paints() -> void:
@@ -347,6 +372,9 @@ func _process(delta: float) -> void:
 		_preview_missile.rotation.y = sin(_preview_time * 0.9) * 0.9 + 0.25
 		_preview_missile.position.y = 1.75 + 0.18 * sin(_preview_time * 1.8)
 		_preview_missile.set_flame(0.35, 0.0, true)
+	if _preview_icon != null:
+		_preview_icon.pivot_offset = _preview_icon.size * 0.5
+		_preview_icon.rotation = sin(_preview_time * 0.9) * 0.10
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate = Color(1, 1, 1, clampf(_toast_time, 0.0, 1.0))

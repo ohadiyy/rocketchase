@@ -171,6 +171,10 @@ static func gradient_rect(colors: Array, vertical: bool = true) -> TextureRect:
 
 
 static func full_rect(c: Control) -> Control:
+	# The UI is laid out left-to-right (English copy). Without this, a tablet
+	# set to a right-to-left system language (Hebrew, Arabic) mirrors every
+	# container and pushes the screens off the left edge (v1.0.3).
+	c.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.offset_left = 0
 	c.offset_top = 0

@@ -41,7 +41,7 @@ They are captured on every push by the CI screenshot job (see below).
 ## Install the APK (Android tablet)
 
 1. Open the [Releases](../../releases) page and download `rocketchase.apk` from the
-   latest release (`v1.0.2`), or download the `rocketchase-apk` artifact of the latest
+   latest release (`v1.0.3`), or download the `rocketchase-apk` artifact of the latest
    green workflow run.
 2. Allow "Install unknown apps" for your file manager / browser, then open the APK.
 3. The APK is debug-signed (fine for sideloading), package `com.ohadapps.rocketchase`,
@@ -207,6 +207,22 @@ own force model, the force model (and the mandatory physics test ranges) won:
     smaller and renders no shadow map. `scripts/diag.gd` writes one small log per run to
     `user://rocketchase.log` (device, renderer, window/safe area, screen changes) and
     marks whether the run ended cleanly, so a remaining crash can be traced.
+
+16. **Right-to-left system languages (v1.0.3).** On a tablet whose system language
+    is right-to-left (for example Hebrew), Godot mirrors every container and anchor
+    to right-to-left. The game UI is English and left-to-right, so menus were
+    mirrored and pushed off the left edge. Every screen root now forces the
+    left-to-right layout direction (`UiKit.full_rect`), and the project sets
+    `internationalization/rendering/root_node_layout_direction=1`.
+17. **Android crash hardening, part 2 (v1.0.3).** Public Godot bug reports show the
+    Compatibility (OpenGL ES 3) renderer on Android can crash when a 3D scene is
+    freed and another one is loaded, especially a `SubViewport` with its own 3D
+    scene. On Android the Upgrades screen now shows a drawn 2D missile card instead
+    of the 3D preview SubViewport, the 3D world is kept in a small cache (two
+    worlds) and handed between the menu and a run instead of being freed and
+    rebuilt, and Android uses only built-in materials: `ProceduralSkyMaterial`,
+    `StandardMaterial3D` terrain and a flat standard-material sea. The custom sky,
+    terrain and water shaders from the v1.0.2 graphics pass remain on desktop.
 
 ## Credits
 

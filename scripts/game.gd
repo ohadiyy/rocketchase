@@ -70,7 +70,7 @@ var _exited := false
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(p_sky_index: int, p_tour: bool = false) -> void:
+func setup(p_sky_index: int, p_tour: bool = false, p_world: World = null) -> void:
 	sky_index = clampi(p_sky_index, 0, Economy.SKY_NAMES.size() - 1)
 	tour = p_tour
 	_rng.seed = 424242 + sky_index
@@ -78,10 +78,21 @@ func setup(p_sky_index: int, p_tour: bool = false) -> void:
 	model = MissileModel.new()
 	load_levels()
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	world = World.new()
-	world.name = "World"
-	add_child(world)
-	world.build(sky_index, String(Save.setting("quality")))
+	if p_world != null and is_instance_valid(p_world):
+		# Android: the menu diorama is handed over instead of being freed and
+		# rebuilt; freeing a 3D scene and loading another one can crash the
+		# Compatibility (OpenGL) renderer on Android (v1.0.3).
+		world = p_world
+		if world.get_parent() != null:
+			world.get_parent().remove_child(world)
+		world.name = "World"
+		world.visible = true
+		add_child(world)
+	else:
+		world = World.new()
+		world.name = "World"
+		add_child(world)
+		world.build(sky_index, String(Save.setting("quality")))
 	spawner = Spawner.new()
 	spawner.name = "Spawner"
 	add_child(spawner)

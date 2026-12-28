@@ -23,17 +23,26 @@ var _low_quality := false
 var _mobile := false
 
 
+## True on Android/iOS. A desktop test may set [member force_mobile] to run the
+## mobile layout and render paths without a device.
+static var force_mobile := false
+
+
+static func is_mobile() -> bool:
+	return force_mobile or OS.has_feature("mobile")
+
+
 ## "Auto" picks the light profile on Android phones/tablets to keep the
 ## OpenGL driver and memory load low.
 static func is_low_quality(q: String) -> bool:
-	return q == "Low" or (q == "Auto" and OS.has_feature("mobile"))
+	return q == "Low" or (q == "Auto" and is_mobile())
 
 
 func build(p_sky_index: int, p_quality: String = "Auto") -> void:
 	sky_index = clampi(p_sky_index, 0, Economy.SKY_NAMES.size() - 1)
 	sky = SkyData.get_sky(sky_index)
 	quality = p_quality
-	_mobile = OS.has_feature("mobile")
+	_mobile = is_mobile()
 	_low_quality = is_low_quality(quality)
 	terrain = SkyData.Terrain.new(sky)
 	_rng.seed = int(sky["seed"]) + 99
@@ -99,17 +108,28 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_res := Sky.new()
-	var smat := ShaderMaterial.new()
-	smat.shader = load("res://shaders/sky.gdshader")
-	smat.set_shader_parameter("top_color", sky["sky_top"])
-	smat.set_shader_parameter("horizon_color", sky["sky_horizon"])
-	smat.set_shader_parameter("ground_color", sky["sky_ground"])
-	smat.set_shader_parameter("sun_color", sky["sun_color"])
-	smat.set_shader_parameter("sun_dir", -(sky["sun_dir"] as Vector3).normalized())
-	smat.set_shader_parameter("sun_glow", 1.6 if sky_index == 4 else 1.0)
-	var top_luma: float = (sky["sky_top"] as Color).get_luminance()
-	smat.set_shader_parameter("star_strength", clampf(0.9 - top_luma * 3.0, 0.0, 0.8))
-	sky_res.sky_material = smat
+	if _mobile:
+		# Android: built-in sky material only (no custom sky shader).
+		var pmat := ProceduralSkyMaterial.new()
+		pmat.sky_top_color = sky["sky_top"]
+		pmat.sky_horizon_color = sky["sky_horizon"]
+		pmat.ground_bottom_color = sky["sky_ground"]
+		pmat.ground_horizon_color = sky["sky_horizon"]
+		pmat.sun_angle_max = 9.0 if sky_index != 4 else 14.0
+		pmat.sun_curve = 0.12
+		sky_res.sky_material = pmat
+	else:
+		var smat := ShaderMaterial.new()
+		smat.shader = load("res://shaders/sky.gdshader")
+		smat.set_shader_parameter("top_color", sky["sky_top"])
+		smat.set_shader_parameter("horizon_color", sky["sky_horizon"])
+		smat.set_shader_parameter("ground_color", sky["sky_ground"])
+		smat.set_shader_parameter("sun_color", sky["sun_color"])
+		smat.set_shader_parameter("sun_dir", -(sky["sun_dir"] as Vector3).normalized())
+		smat.set_shader_parameter("sun_glow", 1.6 if sky_index == 4 else 1.0)
+		var top_luma: float = (sky["sky_top"] as Color).get_luminance()
+		smat.set_shader_parameter("star_strength", clampf(0.9 - top_luma * 3.0, 0.0, 0.8))
+		sky_res.sky_material = smat
 	sky_res.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky_res
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -157,10 +177,8 @@ func _build_sun() -> void:
 	fill.shadow_enabled = false
 	fill.transform = Transform3D(Basis.looking_at(Vector3(0.5, 0.35, 0.6).normalized(), Vector3.UP), Vector3.ZERO)
 	add_child(fill)
-	if _low_quality:
-		RenderingServer.directional_shadow_atlas_set_size(1024, true)
-	else:
-		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	if not _mobile:
+		RenderingServer.directional_shadow_atlas_set_size(1024 if _low_quality else 2048, true)
 
 
 # ---------------------------------------------------------------- Terrain --
@@ -230,9 +248,16 @@ func _build_terrain() -> void:
 	var mesh := st.commit()
 	terrain_mesh = MeshInstance3D.new()
 	terrain_mesh.mesh = mesh
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/terrain.gdshader")
-	terrain_mesh.material_override = mat
+	if _mobile:
+		var smat := StandardMaterial3D.new()
+		smat.vertex_color_use_as_albedo = true
+		smat.roughness = 1.0
+		smat.metallic_specular = 0.05
+		terrain_mesh.material_override = smat
+	else:
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/terrain.gdshader")
+		terrain_mesh.material_override = mat
 	terrain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (not _low_quality and not _mobile) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain_mesh.extra_cull_margin = 100.0
 	add_child(terrain_mesh)
@@ -256,16 +281,32 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, cx: float, cz
 func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(6400, 6400)
-	plane.subdivide_width = 32 if _mobile else 48
-	plane.subdivide_depth = 32 if _mobile else 48
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/water.gdshader")
 	var wcol: Color = sky["water"]
-	mat.set_shader_parameter("deep_color", wcol.darkened(0.28))
-	mat.set_shader_parameter("sky_color", (sky["sky_horizon"] as Color).lerp(wcol, 0.55).darkened(0.06))
-	mat.set_shader_parameter("alpha_min", 0.93 if _mobile else 0.90)
-	mat.set_shader_parameter("wave_height", 0.45 if _mobile else 0.6)
-	mat.set_shader_parameter("wave_speed", 0.7)
+	var mat: Material = null
+	if _mobile:
+		# Android: flat sea with a plain standard material (no custom shader,
+		# no vertex waves), so the sea needs only a few triangles.
+		plane.subdivide_width = 8
+		plane.subdivide_depth = 8
+		var wmat := StandardMaterial3D.new()
+		wmat.albedo_color = Color(wcol.darkened(0.08), 0.94)
+		wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat.roughness = 0.14
+		wmat.metallic = 0.0
+		wmat.metallic_specular = 0.55
+		wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat = wmat
+	else:
+		plane.subdivide_width = 48
+		plane.subdivide_depth = 48
+		var smat := ShaderMaterial.new()
+		smat.shader = load("res://shaders/water.gdshader")
+		smat.set_shader_parameter("deep_color", wcol.darkened(0.28))
+		smat.set_shader_parameter("sky_color", (sky["sky_horizon"] as Color).lerp(wcol, 0.55).darkened(0.06))
+		smat.set_shader_parameter("alpha_min", 0.90)
+		smat.set_shader_parameter("wave_height", 0.6)
+		smat.set_shader_parameter("wave_speed", 0.7)
+		mat = smat
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = mat
